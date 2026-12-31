@@ -1,0 +1,10 @@
+<div class="bx-stack">
+    <form class="bx-box bxt-fields" style="grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr))" @submit.prevent="find()"><label class="bxt-field"><span>{{ __('bxtools::t.name_or_id') }}</span><input class="is-code" x-model="s.name" maxlength="36" placeholder="Notch" autocomplete="off" autocapitalize="off" spellcheck="false" required></label><button type="submit" class="bxt-key is-go" x-bind:disabled="busy" x-text="busy ? @js(__('bxtools::t.looking')) : @js(__('bxtools::t.look'))"></button></form>
+    <p class="bx-box bx-state is-bad" x-show="wrong" x-cloak x-text="wrong" role="status"></p>
+    <template x-if="found"><div class="bxt-two">
+        <section class="bx-box bx-stack"><h2 class="bx-title"><bdi x-text="found.name"></bdi></h2>
+            <template x-for="[said, value] in [[@js(__('bxtools::t.uuid')), found.id], [@js(__('bxtools::t.uuid_bare')), found.bare], [@js(__('bxtools::t.uuid_offline')), found.offline]]" :key="said"><div class="bxt-field"><span x-text="said"></span><div class="bxt-line"><code class="bxt-code is-long" x-text="value"></code><button type="button" class="bxt-key" @click="copy(value)">{{ __('bxtools::t.copy') }}</button></div></div></template>
+            <div class="bxt-field"><span>{{ __('bxtools::t.head') }}</span><div class="bxt-line"><code class="bxt-code is-long" x-text="text"></code><button type="button" class="bxt-key" @click="copy(text)">{{ __('bxtools::t.copy') }}</button></div></div></section>
+        <section class="bx-box bx-stack"><div class="bxt-screen" x-show="found.skin"><canvas x-ref="view" style="max-width: 24rem; margin-inline: auto"></canvas></div><p class="bx-quiet" x-show="!found.skin">{{ __('bxtools::t.no_skin') }}</p><p x-text="found.slim ? @js(__('bxtools::t.slim')) : @js(__('bxtools::t.wide'))"></p><div class="bxt-set"><button type="button" class="bxt-key is-go" x-show="found.skin" @click="load()">{{ __('bxtools::t.load_skin') }}</button><button type="button" class="bxt-key" @click="link()" x-text="copied === 'link' ? @js(__('bxtools::t.copied')) : @js(__('bxtools::t.share'))"></button></div></section>
+    </div></template>
+</div>

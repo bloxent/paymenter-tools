@@ -1,0 +1,23 @@
+<?php
+// tests/live.php <service> [command]: puts what the tools make onto a real server of a real panel, through Bridge, and takes it away again. Only for an empty test server; with the word command only a command goes to a running one.
+chdir('/app'); require '/app/vendor/autoload.php'; $app = require '/app/bootstrap/app.php'; $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+use App\Models\Service; use Illuminate\Support\Facades\Cache; use Paymenter\Extensions\Others\BloxentTools\{Place, Refused}; use Paymenter\Extensions\Servers\BloxentBridge\{Line, Models\Link};
+$good = $bad = 0; function is(string $what, mixed $want, mixed $got): void { global $good, $bad; if ($want === $got) { $good++; return; } $bad++; echo "WRONG  $what: wanted ".json_encode($want).', got '.substr((string) json_encode($got), 0, 500)."\n"; }
+Cache::setDefaultDriver('array'); $app->forgetInstance(Illuminate\Cache\RateLimiter::class); $s = Service::findOrFail((int) $argv[1]); $user = $s->user; $link = Link::with('server', 'service')->where('service_id', $s->id)->firstOrFail();
+$ask = fn (string $what, array $with) => $link->line()->ask('desk', ['service' => $link->number, 'what' => $what, 'with' => $with, 'person' => Line::person($user), 'ip' => '127.0.0.1'], 20); $read = function (string $file) use ($ask): ?string { try { return base64_decode($ask('read', ['file' => $file])['text'] ?? ''); } catch (Throwable) { return null; } };
+Illuminate\Support\Facades\RateLimiter::clear("bxtools-put:$user->id");
+if (($argv[2] ?? '') === 'command') { is('command', 'put_done', Place::put($user, $s->id, 'command', ['line' => '/give Ana minecraft:dirt'])); echo "$good right, $bad wrong\n"; exit($bad ? 1 : 0); }
+$names = fn (): array => array_column(array_column($ask('files', ['directory' => '/'])['data']['data'], 'attributes'), 'name'); $before = $names();
+if (array_intersect(['world', 'server-icon.png'], $before)) { echo "This server has a world or an icon of its own: take an empty test server.\n"; exit(2); }
+$was = in_array('server.properties', $before, true) ? $read('/server.properties') : null; is('the server is offered', true, isset(Place::servers($user)[$s->id]));
+try {
+    if ($was === null) { try { Place::put($user, $s->id, 'motd', ['text' => 'x']); is('never ran', 'refused', 'went'); } catch (Refused $e) { is('never ran', 'put_no_game', $e->why); } }
+    $ask('write', ['file' => '/server.properties', 'text' => base64_encode("#Minecraft server properties\nmotd=A Minecraft Server\nserver-port=25565\nlevel-name=world\n")]);
+    is('MOTD', 'put_restart', Place::put($user, $s->id, 'motd', ['text' => '\u00a7aHi\nyou'])); is('it stands there', "#Minecraft server properties\nmotd=\\u00a7aHi\\nyou\nserver-port=25565\nlevel-name=world\n", $read('/server.properties'));
+    is('pack', 'put_restart', Place::put($user, $s->id, 'pack', ['url' => 'https://a.example/p.zip', 'sum' => str_repeat('b', 40), 'must' => true])); is('it stands there too', true, str_ends_with((string) $read('/server.properties'), "resource-pack=https\\://a.example/p.zip\nresource-pack-sha1=".str_repeat('b', 40)."\nrequire-resource-pack=true\n"));
+    $i = imagecreatetruecolor(64, 64); ob_start(); imagepng($i); $png = (string) ob_get_clean(); is('icon', 'put_restart', Place::put($user, $s->id, 'icon', ['picture' => base64_encode($png)])); is('the same picture', sha1($png), sha1((string) $read('/server-icon.png')));
+    is('recipe', 'put_reload', Place::put($user, $s->id, 'recipe', ['name' => 'own', 'recipe' => ['type' => 'minecraft:smelting', 'ingredient' => 'minecraft:dirt', 'result' => ['id' => 'minecraft:diamond']], 'mark' => ['pack' => ['pack_format' => 57]], 'folders' => ['recipe']])); is('recipe in the world', 'minecraft:smelting', json_decode((string) $read('/world/datapacks/shop_recipes/data/shop/recipe/own.json'), true)['type'] ?? null);
+    try { is('command', 'put_done', Place::put($user, $s->id, 'command', ['line' => '/give Ana minecraft:diamond_sword[enchantments={"minecraft:sharpness":5}]'])); } catch (Refused $e) { echo "the command was refused: $e->why\n"; is('a reason', true, in_array($e->why, ['put_off', 'put_no_console'], true)); }
+} finally { foreach (array_diff($names(), $before) as $one) { try { $ask('delete', ['root' => '/', 'files' => [$one]]); } catch (Throwable $e) { echo "left $one: ", $e->word ?? $e->getMessage(), "\n"; } } $was === null || $ask('write', ['file' => '/server.properties', 'text' => base64_encode($was)]); }
+is('all as before', $before, $names()); $was === null || is('the settings too', $was, $read('/server.properties'));
+echo "$good right, $bad wrong\n"; exit($bad ? 1 : 0);

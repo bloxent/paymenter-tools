@@ -1,0 +1,1 @@
+<label class="bxt-field"><span>{{ __('bxtools::t.version') }}</span><select x-model="s.v"><option value="new">{{ __('bxtools::t.or_newer', ['version' => $new]) }}</option>@isset($mid)<option value="mid">{{ $mid }}</option>@endisset<option value="old">{{ $old }}</option></select></label>
